@@ -174,7 +174,7 @@ async function main() {
   }
 
   type CardSeed = {
-    title: string; desc?: string; labels?: string[]; members?: string[]; dueDays?: number; dueDone?: boolean;
+    title: string; desc?: string; labels?: string[]; members?: string[]; watchers?: string[]; dueDays?: number; dueDone?: boolean;
     cover?: string; checklist?: { title: string; items: [string, boolean][] };
     comments?: [string, string][]; attachments?: [string, string][];
   };
@@ -195,9 +195,9 @@ async function main() {
           { title: "Write launch-day runbook", desc: "Who watches what, rollback steps, comms templates.", labels: ["lbl-yellow"], members: ["ava", "finn"], dueDays: 1, checklist: { title: "Runbook sections", items: [["Monitoring checklist", false], ["Rollback steps", false], ["Comms templates", false]] } },
         ]},
         { title: "In Progress", cards: [
-          { title: "Ship drag-and-drop between lists", desc: "HTML5 drag events, persisted fractional positions, optimistic UI with server reconciliation.", labels: ["lbl-green"], members: ["ben", "dev"], dueDays: 0, cover: "blue", checklist: { title: "Drag & drop", items: [["Drag between lists", true], ["Reorder within list", true], ["Persist order to API", true], ["Keyboard alternative", false]] }, comments: [["ben", "Fractional positions are in — midpoint calc on the server."], ["ava", "Nice. Please add a smoke assertion for move persistence."]] },
+          { title: "Ship drag-and-drop between lists", desc: "HTML5 drag events, persisted fractional positions, optimistic UI with server reconciliation.", labels: ["lbl-green"], members: ["ben", "dev"], watchers: ["ava", "kira"], dueDays: 0, cover: "blue", checklist: { title: "Drag & drop", items: [["Drag between lists", true], ["Reorder within list", true], ["Persist order to API", true], ["Keyboard alternative", false]] }, comments: [["ben", "Fractional positions are in — midpoint calc on the server."], ["ava", "Nice. Please add a smoke assertion for move persistence."]] },
           { title: "Design empty states for new users", desc: "No boards, no cards, search miss. Keep voice consistent with the rest of the product.", labels: ["lbl-blue"], members: ["cleo", "gia"], dueDays: 4, attachments: [["Empty-state mockups", "https://example.test/design/empty-states"]] },
-          { title: "Migrate billing webhooks to v2", desc: "Verify signatures over raw body, replay window, idempotency keys.", labels: ["lbl-red", "lbl-yellow"], members: ["jonas", "ben"], dueDays: -1, checklist: { title: "Migration", items: [["Raw-body verification", true], ["Replay protection", true], ["Backfill old events", false]] } },
+          { title: "Migrate billing webhooks to v2", desc: "Verify signatures over raw body, replay window, idempotency keys.", labels: ["lbl-red", "lbl-yellow"], members: ["jonas", "ben"], watchers: ["ava"], dueDays: -1, checklist: { title: "Migration", items: [["Raw-body verification", true], ["Replay protection", true], ["Backfill old events", false]] } },
         ]},
         { title: "Review", cards: [
           { title: "Review search relevance ranking", desc: "Boards before cards, exact title matches first. Test with the seeded corpus.", labels: ["lbl-yellow"], members: ["hugo", "ava"], dueDays: 2 },
@@ -221,7 +221,7 @@ async function main() {
           { title: "Card cover treatments", desc: "Half-cover vs full-cover. Test with long titles.", labels: ["lbl-blue"], members: ["gia"], dueDays: 5, cover: "pink" },
         ]},
         { title: "Review", cards: [
-          { title: "Review modal density at 768px", desc: "Sidebar actions stack below content on tablet widths.", labels: ["lbl-yellow"], members: ["kira", "cleo"], dueDays: 1 },
+          { title: "Review modal density at 768px", desc: "Sidebar actions stack below content on tablet widths.", labels: ["lbl-yellow"], members: ["kira", "cleo"], watchers: ["cleo"], dueDays: 1 },
         ]},
         { title: "Done", cards: [
           { title: "Avatar initials fallback with deterministic hue", desc: "Seeded users carry explicit colors; fallback derives from name.", labels: ["lbl-green"], members: ["dev"], dueDays: -4, dueDone: true },
@@ -294,6 +294,7 @@ async function main() {
           position: ci * 1000,
           labelIds: cs.labels ?? [],
           memberIds: (cs.members ?? []).map((m) => userIds[m]).filter(Boolean),
+          watcherIds: (cs.watchers ?? []).map((m) => userIds[m]).filter(Boolean),
           dueDate: cs.dueDays !== undefined ? daysFromNow(cs.dueDays) : null,
           dueComplete: !!cs.dueDone,
           cover: cs.cover ?? "",

@@ -2,7 +2,7 @@
 import { useMemo, useRef, useState } from "react";
 import { api } from "@/lib/api-client";
 import { Avatar, Button, IconButton, Skeleton } from "./ui/primitives";
-import { IconArchive, IconCheck, IconChevronDown, IconChevronRight, IconClock, IconComment, IconDots, IconPaperclip, IconPlus, IconStar, IconTag, IconTrash, IconX } from "./icons";
+import { IconArchive, IconCheck, IconChevronDown, IconChevronRight, IconClock, IconComment, IconDots, IconDownload, IconEye, IconPaperclip, IconPlus, IconPrinter, IconStar, IconTag, IconTrash, IconX } from "./icons";
 import { BOARD_BG_CSS, LABEL_CSS, dueState } from "@/lib/boardStyles";
 import type { Board, CardT, ListT, PublicUser } from "./types";
 import { CardModal } from "./CardModal";
@@ -70,6 +70,31 @@ export function BoardView({
     }));
     // Simplest correct sync: refetch board detail
     void reload();
+  }
+
+  async function downloadExport(format: "json" | "csv") {
+    try {
+      const res = await fetch(`/api/boards/${board?.id}/export?format=${format}`, { credentials: "include" });
+      if (!res.ok) {
+        const body = await res.json().catch(() => null);
+        throw new Error(body?.error?.message ?? `Export failed (${res.status})`);
+      }
+      const blob = await res.blob();
+      const disposition = res.headers.get("Content-Disposition") ?? "";
+      const match = disposition.match(/filename="([^"]+)"/);
+      const filename = match?.[1] ?? `board-export.${format}`;
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      toast(`Board exported as ${format.toUpperCase()}`);
+    } catch (e) {
+      toast(e instanceof Error ? e.message : "Export failed", "err");
+    }
   }
 
   async function reload() {
@@ -141,7 +166,11 @@ export function BoardView({
 
   return (
     <div className="flex min-h-[calc(100vh-48px)] flex-col" style={{ background: BOARD_BG_CSS[board.background] ?? "#0079BF" }}>
-      <div className="flex flex-wrap items-center gap-2 bg-black/25 px-3 py-2 text-white">
+      <div className="print-only mb-2 px-3 pt-3 text-text-primary">
+        <h1 className="text-xl font-bold">{board.title}</h1>
+        {board.description ? <p className="mt-1 whitespace-pre-wrap text-sm text-text-secondary">{board.description}</p> : null}
+      </div>
+      <div className="flex flex-wrap items-center gap-2 bg-black/25 px-3 py-2 text-white print:hidden">
         <button onClick={onBack} className="rounded bg-white/15 px-2 py-1 text-[13px] font-medium hover:bg-white/25">← Boards</button>
         {editingTitle && canAdmin ? (
           <form onSubmit={async (e) => { e.preventDefault(); try { const b = await api.patch<Board>(`/api/boards/${board.id}`, { title: titleDraft.trim() }); onBoardChanged(b); toast("Board renamed"); } catch (err) { toast(err instanceof Error ? err.message : "Failed", "err"); } setEditingTitle(false); }} className="flex items-center gap-1">
@@ -224,6 +253,13 @@ export function BoardView({
                     {activity.length === 0 ? <li>No recent card activity.</li> : activity.map((c) => <li key={c.id}><span className="font-medium text-text-primary">{c.title}</span> — updated {c.updatedAt ? new Date(c.updatedAt).toLocaleString() : ""}</li>)}
                   </ul>
                 ) : null}
+                <p className="mb-1 text-[11px] font-bold uppercase tracking-wide text-text-muted">Export &amp; print</p>
+                <div className="mb-3 flex flex-col gap-1.5">
+                  <button onClick={() => void downloadExport("json")} className="flex items-center gap-2 rounded bg-[#091e420f] px-2.5 py-1.5 text-left text-[13px] font-medium hover:bg-[#091e4214]"><IconDownload width={16} height={16} /> Export board (JSON)</button>
+                  <button onClick={() => void downloadExport("csv")} className="flex items-center gap-2 rounded bg-[#091e420f] px-2.5 py-1.5 text-left text-[13px] font-medium hover:bg-[#091e4214]"><IconDownload width={16} height={16} /> Export cards (CSV)</button>
+                  <button onClick={() => { setShowMenu(false); window.print(); }} className="flex items-center gap-2 rounded bg-[#091e420f] px-2.5 py-1.5 text-left text-[13px] font-medium hover:bg-[#091e4214]"><IconPrinter width={16} height={16} /> Print board</button>
+                  <p className="text-[11px] text-text-muted">Exports include non-archived lists and cards. Print shows lists and cards only.</p>
+                </div>
                 {canAdmin ? (
                   <div className="flex flex-col gap-1.5 border-t border-border-subtle pt-3">
                     <button onClick={async () => { if (!window.confirm("Archive this board?")) return; try { await api.patch<Board>(`/api/boards/${board.id}`, { archived: true }); toast("Board archived"); onBack(); } catch (e) { toast(e instanceof Error ? e.message : "Failed", "err"); } }} className="flex items-center gap-2 rounded bg-[#091e420f] px-2.5 py-1.5 text-left text-[13px] font-medium hover:bg-[#091e4214]"><IconArchive width={16} height={16} /> Archive board</button>
@@ -236,7 +272,7 @@ export function BoardView({
         </div>
       </div>
 
-      <div className="flex flex-1 items-start gap-3 overflow-x-auto p-3" role="region" aria-label="Board lists">
+      <div className="flex flex-1 items-start gap-3 overflow-x-auto p-3 print:block print:overflow-visible" role="region" aria-label="Board lists">
         {lists.map((list) => {
           const isCollapsed = collapsed.has(list.id);
           const cards = list.cards ?? [];
@@ -247,7 +283,7 @@ export function BoardView({
               onDragOver={(e) => { if (dragCardId) { e.preventDefault(); setDragOverListId(list.id); } }}
               onDragLeave={() => setDragOverListId((cur) => (cur === list.id ? null : cur))}
               onDrop={(e) => { e.preventDefault(); void handleDrop(list.id, null); }}
-              className={`w-72 shrink-0 rounded-lg bg-bg-list shadow-sm ${dragOverListId === list.id ? "ring-2 ring-accent" : ""} ${isCollapsed ? "w-11" : ""}`}
+              className={`w-72 shrink-0 rounded-lg bg-bg-list shadow-sm print:mb-3 print:w-full print:break-inside-avoid ${dragOverListId === list.id ? "ring-2 ring-accent" : ""} ${isCollapsed ? "w-11" : ""}`}
               style={isCollapsed ? { width: 44 } : undefined}
             >
               {isCollapsed ? (
@@ -274,7 +310,7 @@ export function BoardView({
                     <IconButton label={`Collapse list ${list.title}`} onClick={() => setCollapsed((s) => new Set(s).add(list.id))}><IconChevronDown width={16} height={16} /></IconButton>
                   </div>
 
-                  <div className="flex max-h-[calc(100vh-190px)] flex-col gap-2 overflow-y-auto px-2 pb-2">
+                  <div className="flex max-h-[calc(100vh-190px)] flex-col gap-2 overflow-y-auto px-2 pb-2 print:max-h-none print:overflow-visible">
                     {cards.map((card) => (
                       <CardFace
                         key={card.id}
@@ -295,7 +331,7 @@ export function BoardView({
                     {cards.length === 0 ? <p className="px-1 py-2 text-[13px] text-text-muted">No cards yet.</p> : null}
                   </div>
 
-                  <div className="px-2 pb-2">
+                  <div className="px-2 pb-2 print:hidden">
                     {addingCardFor === list.id && canEdit ? (
                       <form onSubmit={async (e) => { e.preventDefault(); const t = (newCardTitle[list.id] ?? "").trim(); if (!t) return; try { const c = await api.post<CardT>(`/api/lists/${list.id}/cards`, { title: t }); onListsChanged(lists.map((l) => l.id === list.id ? { ...l, cards: [...(l.cards ?? []), c] } : l)); setNewCardTitle((s) => ({ ...s, [list.id]: "" })); toast("Card added"); } catch (err) { toast(err instanceof Error ? err.message : "Failed", "err"); } }} className="flex flex-col gap-1.5">
                         <textarea autoFocus value={newCardTitle[list.id] ?? ""} onChange={(e) => setNewCardTitle((s) => ({ ...s, [list.id]: e.target.value }))} placeholder="Enter a title for this card…" aria-label={`New card title in ${list.title}`} rows={2} className="w-full resize-none rounded border border-border-subtle bg-white p-2 text-sm shadow-sm outline-none focus:border-accent" />
@@ -317,7 +353,7 @@ export function BoardView({
         })}
 
         {canEdit ? (
-          <div className="w-72 shrink-0">
+          <div className="w-72 shrink-0 print:hidden">
             {addingList ? (
               <form onSubmit={async (e) => { e.preventDefault(); if (!newListTitle.trim()) return; try { const l = await api.post<ListT>(`/api/boards/${board.id}/lists`, { title: newListTitle.trim() }); onListsChanged([...lists, { ...l, cards: [] }]); setNewListTitle(""); toast("List added"); } catch (err) { toast(err instanceof Error ? err.message : "Failed", "err"); } }} className="rounded-lg bg-bg-list p-2 shadow-sm">
                 <input autoFocus value={newListTitle} onChange={(e) => setNewListTitle(e.target.value)} placeholder="Enter list title…" aria-label="New list title" className="h-9 w-full rounded border border-border-subtle bg-white px-2 text-sm outline-none focus:border-accent" />
@@ -429,6 +465,7 @@ function CardFace({
           ) : null}
           {card.comments.length > 0 ? <span className="inline-flex items-center gap-1"><IconComment width={12} height={12} /> {card.comments.length}</span> : null}
           {card.attachments.length > 0 ? <span className="inline-flex items-center gap-1"><IconPaperclip width={12} height={12} /> {card.attachments.length}</span> : null}
+          {(card.watcherIds ?? []).length > 0 ? <span className="inline-flex items-center gap-1" title={`${card.watcherIds.length} watcher${card.watcherIds.length === 1 ? "" : "s"}`}><IconEye width={12} height={12} /> {card.watcherIds.length}</span> : null}
         </span>
         {members.length > 0 ? (
           <span className="mt-1.5 flex justify-end gap-0.5">
