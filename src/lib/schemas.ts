@@ -120,3 +120,7 @@ export const changePasswordSchema = z.object({
 export const searchQuerySchema = z.object({
   q: z.string().trim().min(2).max(100),
 }).strict();
+
+export const exportQuerySchema = z.object({
+  format: z.enum(["json", "csv"]).default("json"),
+}).strict();
