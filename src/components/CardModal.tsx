@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { api } from "@/lib/api-client";
 import { Avatar, Button, IconButton } from "./ui/primitives";
-import { IconArchive, IconCheck, IconClock, IconComment, IconMove, IconPaperclip, IconTag, IconTrash, IconUser, IconX } from "./icons";
+import { IconArchive, IconCheck, IconClock, IconComment, IconEye, IconMove, IconPaperclip, IconTag, IconTrash, IconUser, IconX } from "./icons";
 import { LABEL_CSS, dueState } from "@/lib/boardStyles";
 import type { Board, CardT, ListT, PublicUser } from "./types";
 
@@ -61,6 +61,12 @@ export function CardModal({
     [card.memberIds, usersById]
   );
 
+  const watchers = useMemo(
+    () => (card.watcherIds ?? []).map((id) => usersById.get(id)).filter(Boolean) as PublicUser[],
+    [card.watcherIds, usersById]
+  );
+  const isWatching = (card.watcherIds ?? []).includes(currentUserId);
+
   const boardMembers = useMemo(() => {
     const ids = new Set<string>([board.ownerId, ...board.members.map((m) => m.userId)]);
     return [...ids].map((id) => usersById.get(id)).filter(Boolean) as PublicUser[];
@@ -90,6 +96,17 @@ export function CardModal({
     const next = card.memberIds.includes(id) ? card.memberIds.filter((x) => x !== id) : [...card.memberIds, id];
     void patch({ memberIds: next });
   }
+  function toggleWatcher(id: string) {
+    const current = card.watcherIds ?? [];
+    const next = current.includes(id) ? current.filter((x) => x !== id) : [...current, id];
+    void patch({ watcherIds: next });
+  }
+  function toggleMyWatch() {
+    void run(
+      () => api.post<CardT>(`/api/cards/${card.id}/watch`, { watching: !isWatching }),
+      isWatching ? "Stopped watching this card" : "Watching this card"
+    );
+  }
 
   const listName = lists.find((l) => l.id === card.listId)?.title ?? "List";
 
@@ -115,7 +132,7 @@ export function CardModal({
 
         <div className="grid gap-6 px-4 pb-6 pt-2 sm:px-6 md:grid-cols-[1fr_200px]">
           <div className="min-w-0">
-            {(labels.length > 0 || members.length > 0 || card.dueDate) ? (
+            {(labels.length > 0 || members.length > 0 || watchers.length > 0 || card.dueDate) ? (
               <div className="mb-4 flex flex-wrap gap-4">
                 {labels.length > 0 ? (
                   <div>
@@ -132,6 +149,14 @@ export function CardModal({
                     <p className="mb-1 text-[11px] font-bold uppercase tracking-wide text-text-muted">Members</p>
                     <div className="flex -space-x-1">
                       {members.map((m) => <Avatar key={m.id} name={m.name} color={m.avatarColor} size={30} title={m.name} />)}
+                    </div>
+                  </div>
+                ) : null}
+                {watchers.length > 0 ? (
+                  <div>
+                    <p className="mb-1 text-[11px] font-bold uppercase tracking-wide text-text-muted">Watchers</p>
+                    <div className="flex -space-x-1">
+                      {watchers.map((m) => <Avatar key={m.id} name={m.name} color={m.avatarColor} size={30} title={`${m.name} is watching`} />)}
                     </div>
                   </div>
                 ) : null}
@@ -293,6 +318,31 @@ export function CardModal({
               })}
               {boardMembers.length === 0 ? <p className="text-xs text-text-muted">No board members to assign.</p> : null}
             </div>
+
+            <p className="mb-1 mt-3 flex items-center gap-1 text-[11px] font-bold uppercase tracking-wide text-text-muted"><IconEye width={13} height={13} /> Watchers</p>
+            <button
+              onClick={toggleMyWatch}
+              aria-pressed={isWatching}
+              className={`mb-1.5 flex items-center gap-2 rounded px-2.5 py-1.5 text-left text-[13px] font-medium ${isWatching ? "bg-accent text-white hover:bg-accent-hover" : "bg-[#091e420f] text-text-primary hover:bg-[#091e4214]"}`}
+            >
+              <IconEye width={16} height={16} /> {isWatching ? "Watching" : "Watch"}
+            </button>
+            {watchers.length > 0 ? (
+              <div className="mb-1 flex -space-x-1" aria-label="Card watchers">
+                {watchers.map((m) => <Avatar key={m.id} name={m.name} color={m.avatarColor} size={24} title={`${m.name} is watching`} />)}
+              </div>
+            ) : null}
+            <div className="flex flex-col gap-0.5">
+              {boardMembers.map((m) => {
+                const active = (card.watcherIds ?? []).includes(m.id);
+                return (
+                  <button key={m.id} disabled={!canEdit} onClick={() => toggleWatcher(m.id)} aria-pressed={active} aria-label={`${active ? "Remove" : "Add"} ${m.name} as watcher`} className={`flex items-center gap-2 rounded px-2 py-1 text-left text-[13px] hover:bg-[#091e420f] disabled:opacity-50 ${active ? "bg-[#091e4214] font-semibold" : ""}`}>
+                    <Avatar name={m.name} color={m.avatarColor} size={24} /> <span className="truncate">{m.name}</span> {active ? <IconCheck width={14} height={14} className="ml-auto text-accent" /> : null}
+                  </button>
+                );
+              })}
+            </div>
+            <p className="mt-1 text-[11px] text-text-muted">Watching is a personal subscription — viewers can watch too; it does not grant edit access.</p>
 
             <p className="mb-1 mt-3 flex items-center gap-1 text-[11px] font-bold uppercase tracking-wide text-text-muted"><IconClock width={13} height={13} /> Due date</p>
             <div className="flex flex-col gap-1.5">
