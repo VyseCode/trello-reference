@@ -81,6 +81,7 @@ export function serializeCard(c: AnyDoc) {
     position: c.position,
     labelIds: (c.labelIds as string[]) ?? [],
     memberIds: ((c.memberIds as unknown[]) ?? []).map(String),
+    watcherIds: ((c.watcherIds as unknown[]) ?? []).map(String),
     dueDate: iso(c.dueDate),
     dueComplete: !!c.dueComplete,
     cover: c.cover ?? "",

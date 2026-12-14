@@ -79,6 +79,7 @@ export interface CardDoc {
   position: number;
   labelIds: string[];
   memberIds: Types.ObjectId[];
+  watcherIds: Types.ObjectId[];
   dueDate: Date | null;
   dueComplete: boolean;
   cover: string;
@@ -242,6 +243,7 @@ const cardSchema = new Schema<CardDoc>(
     position: { type: Number, required: true, default: 0 },
     labelIds: { type: [String], default: [] },
     memberIds: { type: [{ type: Schema.Types.ObjectId, ref: "User" }], default: [] },
+    watcherIds: { type: [{ type: Schema.Types.ObjectId, ref: "User" }], default: [] },
     dueDate: { type: Date, default: null },
     dueComplete: { type: Boolean, default: false },
     cover: { type: String, enum: [...COVER_COLORS, ""], default: "" },
