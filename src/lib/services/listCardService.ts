@@ -145,6 +145,12 @@ export async function patchCard(userId: string, cardId: string, patch: Record<st
     card.memberIds = ids as never;
     pushActivity(card, userId, "card.members", "updated members");
   }
+  if (patch.watcherIds !== undefined) {
+    const memberSet = new Set<string>([String(board.ownerId), ...((board.members ?? []) as { userId: unknown }[]).map((m) => String(m.userId))]);
+    const ids = [...new Set(patch.watcherIds as string[])].filter((id) => memberSet.has(id));
+    card.watcherIds = ids as never;
+    pushActivity(card, userId, "card.watchers", "updated watchers");
+  }
   if (patch.dueDate !== undefined) {
     card.dueDate = patch.dueDate ? new Date(patch.dueDate as string) : null;
     pushActivity(card, userId, "card.due", patch.dueDate ? "set due date" : "removed due date");
@@ -158,6 +164,31 @@ export async function patchCard(userId: string, cardId: string, patch: Record<st
   if (patch.position !== undefined) card.position = patch.position as number;
   await card.save();
   publish({ type: "card.updated", entity: "card", entityId: cardId, actorId: userId });
+  return serializeCard(card.toObject() as never);
+}
+
+/**
+ * Watch/unwatch toggle for the current user. Watching is a personal
+ * subscription, not content editing: any board member (including viewers)
+ * may watch/unwatch, while non-members still get 404 via loadCardVisible.
+ * Idempotent — watching twice keeps a single entry and logs one activity row.
+ */
+export async function setCardWatching(userId: string, cardId: string, watching: boolean) {
+  await connectDB();
+  const { card } = await loadCardVisible(userId, cardId);
+  const current = ((card.watcherIds ?? []) as unknown[]).map(String);
+  const isWatching = current.includes(userId);
+  if (watching && !isWatching) {
+    card.watcherIds = [...current, userId] as never;
+    pushActivity(card, userId, "card.watched", "started watching this card");
+  } else if (!watching && isWatching) {
+    card.watcherIds = current.filter((id) => id !== userId) as never;
+    pushActivity(card, userId, "card.unwatched", "stopped watching this card");
+  } else {
+    return serializeCard(card.toObject() as never);
+  }
+  await card.save();
+  publish({ type: watching ? "card.watched" : "card.unwatched", entity: "card", entityId: cardId, actorId: userId });
   return serializeCard(card.toObject() as never);
 }
 
