@@ -65,12 +65,17 @@ export const patchCardSchema = z.object({
   description: z.string().trim().max(5000).optional(),
   labelIds: z.array(z.string().max(40)).max(20).optional(),
   memberIds: z.array(objectId).max(20).optional(),
+  watcherIds: z.array(objectId).max(20).optional(),
   dueDate: z.string().datetime().nullable().optional(),
   dueComplete: z.boolean().optional(),
   cover: z.enum([...COVER_COLORS, ""]).optional(),
   archived: z.boolean().optional(),
   position: z.number().finite().optional(),
 }).strict().refine((o) => Object.keys(o).length > 0, { message: "Empty patch" });
+
+export const watchCardSchema = z.object({
+  watching: z.boolean(),
+}).strict();
 
 export const moveCardSchema = z.object({
   listId: objectId,

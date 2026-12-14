@@ -2,7 +2,7 @@
 import { useMemo, useRef, useState } from "react";
 import { api } from "@/lib/api-client";
 import { Avatar, Button, IconButton, Skeleton } from "./ui/primitives";
-import { IconArchive, IconCheck, IconChevronDown, IconChevronRight, IconClock, IconComment, IconDots, IconDownload, IconPaperclip, IconPlus, IconPrinter, IconStar, IconTag, IconTrash, IconX } from "./icons";
+import { IconArchive, IconCheck, IconChevronDown, IconChevronRight, IconClock, IconComment, IconDots, IconDownload, IconEye, IconPaperclip, IconPlus, IconPrinter, IconStar, IconTag, IconTrash, IconX } from "./icons";
 import { BOARD_BG_CSS, LABEL_CSS, dueState } from "@/lib/boardStyles";
 import type { Board, CardT, ListT, PublicUser } from "./types";
 import { CardModal } from "./CardModal";
@@ -465,6 +465,7 @@ function CardFace({
           ) : null}
           {card.comments.length > 0 ? <span className="inline-flex items-center gap-1"><IconComment width={12} height={12} /> {card.comments.length}</span> : null}
           {card.attachments.length > 0 ? <span className="inline-flex items-center gap-1"><IconPaperclip width={12} height={12} /> {card.attachments.length}</span> : null}
+          {(card.watcherIds ?? []).length > 0 ? <span className="inline-flex items-center gap-1" title={`${card.watcherIds.length} watcher${card.watcherIds.length === 1 ? "" : "s"}`}><IconEye width={12} height={12} /> {card.watcherIds.length}</span> : null}
         </span>
         {members.length > 0 ? (
           <span className="mt-1.5 flex justify-end gap-0.5">
